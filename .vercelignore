@@ -1,0 +1,7 @@
+# never upload local test books or build artefacts
+public/_samples
+node_modules
+dist
+.vercel
+design
+.env*

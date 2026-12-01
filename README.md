@@ -11,7 +11,7 @@ Real page curls, an offline dictionary, deep customisation — and your books ne
 [![Made with React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)](https://react.dev)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-34c759.svg)](CONTRIBUTING.md)
 
-[**Open ReadEz →**](https://readez.vercel.app) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+[**Open ReadEz →**](https://readez-khaki.vercel.app) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
 <img src="docs/screenshots/page-curl.jpg" alt="ReadEz showing a two-page spread with a page curling mid-turn" width="900" />
 
