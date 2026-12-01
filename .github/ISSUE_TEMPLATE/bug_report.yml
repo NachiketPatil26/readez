@@ -1,0 +1,36 @@
+name: Bug report
+description: Something isn't working as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: A clear description, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a PDF…
+        2. Switch to Flowing text…
+    validations:
+      required: true
+  - type: input
+    id: format
+    attributes:
+      label: Book format
+      placeholder: EPUB / PDF / MOBI / …  (link a public-domain sample if you can)
+  - type: input
+    id: env
+    attributes:
+      label: Browser & device
+      placeholder: Safari 19 on iPhone 16 / Chrome 140 on macOS
+    validations:
+      required: true
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screenshots or console errors

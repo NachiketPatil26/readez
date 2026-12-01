@@ -1,0 +1,29 @@
+{
+  "name": "ReadEz",
+  "short_name": "ReadEz",
+  "description": "A beautiful book reader for EPUB, PDF, MOBI and more — your books stay on your device.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111114",
+  "theme_color": "#2A63E6",
+  "categories": ["books", "education", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    {
+      "action": "/",
+      "accept": {
+        "application/epub+zip": [".epub"],
+        "application/pdf": [".pdf"],
+        "application/x-mobipocket-ebook": [".mobi", ".azw3"],
+        "application/x-fictionbook+xml": [".fb2"],
+        "application/vnd.comicbook+zip": [".cbz"]
+      }
+    }
+  ]
+}

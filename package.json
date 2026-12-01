@@ -1,0 +1,85 @@
+{
+  "name": "readez",
+  "version": "0.1.0",
+  "description": "A beautiful, private book reader that runs in your browser \u2014 EPUB, PDF, MOBI and more, with real page curls and an offline dictionary.",
+  "license": "MIT",
+  "author": "Nachiket Patil",
+  "homepage": "https://github.com/NachiketPatil26/readez#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NachiketPatil26/readez.git"
+  },
+  "bugs": {
+    "url": "https://github.com/NachiketPatil26/readez/issues"
+  },
+  "keywords": [
+    "ebook",
+    "reader",
+    "epub",
+    "pdf",
+    "mobi",
+    "pwa",
+    "react",
+    "offline",
+    "dictionary"
+  ],
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.9.1",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "postinstall": "node scripts/copy-pdfjs-assets.mjs",
+    "build:dict": "node scripts/build-dictionary.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -b --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
+    "@fontsource-variable/eb-garamond": "^5.3.0",
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/literata": "^5.3.0",
+    "@fontsource-variable/lora": "^5.3.0",
+    "@fontsource-variable/merriweather": "^5.3.0",
+    "@fontsource-variable/source-serif-4": "^5.3.1",
+    "@fontsource/opendyslexic": "^5.3.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "dexie": "^4.4.7",
+    "dexie-export-import": "^4.4.2",
+    "dexie-react-hooks": "^4.4.0",
+    "lucide-react": "^1.84.0",
+    "mammoth": "^1.13.0",
+    "page-flip": "^2.0.7",
+    "pdfjs-dist": "^6.5.438",
+    "radix-ui": "^1.8.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
+    "shadcn": "^4.23.1",
+    "sonner": "^2.0.8",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.4.0",
+    "vaul": "^1.1.2",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "fake-indexeddb": "^6.2.8",
+    "oxlint": "^1.94.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

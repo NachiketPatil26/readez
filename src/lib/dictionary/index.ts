@@ -1,0 +1,121 @@
+/* Offline WordNet dictionary: lazy-loaded JSON shards + WordNet "morphy" lemmatizer. */
+
+export type Pos = 'n' | 'v' | 'a' | 'r'
+type RawSense = [string, string, string[], string[]] // pos, definition, examples, synonyms
+type Shard = Record<string, RawSense[]>
+type Exceptions = Record<Pos, Record<string, string[]>>
+
+export interface Sense {
+  definition: string
+  examples: string[]
+  synonyms: string[]
+}
+
+export interface DictEntry {
+  word: string
+  /** senses grouped by part of speech, most common first */
+  groups: { pos: Pos; label: string; senses: Sense[] }[]
+}
+
+export const POS_LABEL: Record<Pos, string> = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb' }
+
+const base = `${import.meta.env.BASE_URL}dict/`
+const shards = new Map<string, Promise<Shard>>()
+let exceptions: Promise<Exceptions> | null = null
+
+export function shardOf(word: string) {
+  const w = word.toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (!w) return '_'
+  return w.length === 1 ? `${w}_` : w.slice(0, 2)
+}
+
+function loadShard(key: string): Promise<Shard> {
+  let p = shards.get(key)
+  if (!p) {
+    p = fetch(`${base}${key}.json`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}))
+    shards.set(key, p)
+  }
+  return p
+}
+
+function loadExceptions(): Promise<Exceptions> {
+  exceptions ??= fetch(`${base}exc.json`)
+    .then((r) => r.json())
+    .catch(() => ({ n: {}, v: {}, a: {}, r: {} }))
+  return exceptions
+}
+
+const SUFFIXES: Record<Pos, [string, string][]> = {
+  n: [['s', ''], ['ses', 's'], ['xes', 'x'], ['zes', 'z'], ['ches', 'ch'], ['shes', 'sh'], ['men', 'man'], ['ies', 'y']],
+  v: [['s', ''], ['ies', 'y'], ['es', 'e'], ['es', ''], ['ed', 'e'], ['ed', ''], ['ing', 'e'], ['ing', '']],
+  a: [['er', ''], ['est', ''], ['er', 'e'], ['est', 'e']],
+  r: [],
+}
+
+/** Normalises a selection to a lookup key ("“Running,”" → "running"). */
+export function normalizeWord(raw: string): string {
+  return raw
+    .normalize('NFKC')
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/[­​]/g, '')
+    .trim()
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+    .replace(/'s$/i, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+}
+
+/** Candidate base forms for a word (WordNet morphy rules + irregular exceptions). */
+export async function lemmaCandidates(word: string): Promise<string[]> {
+  const exc = await loadExceptions()
+  const out: string[] = [word]
+  for (const pos of ['n', 'v', 'a', 'r'] as Pos[]) {
+    for (const b of exc[pos]?.[word] ?? []) out.push(b)
+    for (const [suf, rep] of SUFFIXES[pos]) {
+      if (word.endsWith(suf) && word.length > suf.length + 1) out.push(word.slice(0, -suf.length) + rep)
+    }
+    // doubled consonant: running → runn → run, bigger → bigg → big
+    for (const suf of ['ing', 'ed', 'er', 'est']) {
+      const stem = word.slice(0, -suf.length)
+      if (word.endsWith(suf) && stem.length > 2 && stem.at(-1) === stem.at(-2)) out.push(stem.slice(0, -1))
+    }
+  }
+  if (word.includes('-')) out.push(word.replace(/-/g, ' '), word.replace(/-/g, ''))
+  return [...new Set(out)]
+}
+
+function toEntry(lemma: string, raw: RawSense[]): DictEntry {
+  const byPos = new Map<Pos, Sense[]>()
+  for (const [pos, definition, examples, synonyms] of raw) {
+    const p = pos as Pos
+    if (!byPos.has(p)) byPos.set(p, [])
+    byPos.get(p)!.push({ definition, examples, synonyms })
+  }
+  return {
+    word: lemma,
+    groups: [...byPos.entries()].map(([pos, senses]) => ({ pos, label: POS_LABEL[pos], senses })),
+  }
+}
+
+/**
+ * Looks a word up offline. Returns the exact headword (if WordNet has it) followed by
+ * its base form, e.g. "running" → [running, run], "geese" → [goose].
+ */
+export async function lookup(raw: string): Promise<DictEntry[]> {
+  const word = normalizeWord(raw)
+  if (!word || word.length > 60) return []
+  const candidates = await lemmaCandidates(word)
+  const out: DictEntry[] = []
+  for (const c of candidates) {
+    const senses = (await loadShard(shardOf(c)))[c]
+    if (!senses?.length) continue
+    if (c === word) out.push(toEntry(c, senses))
+    else {
+      out.push(toEntry(c, senses))
+      break
+    }
+  }
+  return out
+}
