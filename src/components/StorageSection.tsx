@@ -1,9 +1,10 @@
-import { CheckCircle2Icon, DownloadIcon, LoaderCircleIcon, MonitorDownIcon, ShieldAlertIcon, ShieldCheckIcon, UploadIcon } from 'lucide-react'
+import { BookAIcon, CheckCircle2Icon, DownloadIcon, LoaderCircleIcon, MonitorDownIcon, ShieldAlertIcon, ShieldCheckIcon, UploadIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
+import { downloadDictionary, onDictionaryProgress, verifyDictionaryDownload } from '@/lib/dictionary'
 import { useInstallPrompt } from '@/lib/install'
 import { exportBackup, importBackup, requestPersistence, type StorageStatus, storageStatus } from '@/lib/storage'
 
@@ -16,6 +17,11 @@ export function StorageSection() {
   const install = useInstallPrompt()
   const refresh = () => void storageStatus().then(setStatus)
   useEffect(refresh, [])
+  const [dict, setDict] = useState<'checking' | 'saved' | 'missing' | number>('checking')
+  useEffect(() => {
+    void verifyDictionaryDownload().then((ok) => setDict((d) => (typeof d === 'number' ? d : ok ? 'saved' : 'missing')))
+    return onDictionaryProgress((done, total) => setDict(done >= total ? 'saved' : Math.round((done / total) * 100)))
+  }, [])
 
   return (
     <div className="flex flex-col gap-3">
@@ -76,6 +82,38 @@ export function StorageSection() {
           <CheckCircle2Icon className="size-3.5 text-primary" /> Installed as an app
         </p>
       )}
+
+      <div className="flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-[0.72rem]">
+        <span className="flex items-center gap-2">
+          <BookAIcon className="size-3.5 text-muted-foreground" />
+          {dict === 'saved'
+            ? 'Offline dictionary saved on this device'
+            : typeof dict === 'number'
+              ? `Saving offline dictionary… ${dict}%`
+              : dict === 'checking'
+                ? 'Checking offline dictionary…'
+                : 'Offline dictionary not saved yet'}
+        </span>
+        {dict === 'saved' ? (
+          <CheckCircle2Icon className="size-4 shrink-0 text-primary" />
+        ) : typeof dict === 'number' ? (
+          <LoaderCircleIcon className="size-4 shrink-0 animate-spin text-muted-foreground" />
+        ) : (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={dict === 'checking'}
+            onClick={async () => {
+              setDict(0)
+              const ok = await downloadDictionary()
+              setDict(ok ? 'saved' : 'missing')
+              if (!ok) toast.error("Couldn't save the dictionary — check your connection and try again.")
+            }}
+          >
+            Save (~6 MB)
+          </Button>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 gap-2">
         <Button

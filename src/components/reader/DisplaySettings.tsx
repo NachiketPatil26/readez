@@ -535,7 +535,7 @@ export function DisplaySettings({
   }
 
   return (
-    <div className="flex max-h-[min(78vh,720px)] flex-col gap-3">
+    <div data-panel-root className="flex max-h-[min(78vh,720px)] flex-col gap-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm font-semibold">
@@ -579,7 +579,7 @@ export function DisplaySettings({
           <TabsTrigger value="text">Text</TabsTrigger>
           <TabsTrigger value="page">Page</TabsTrigger>
         </TabsList>
-        <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 pb-1">
+        <div data-panel-scroll className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 pb-1">
           <TabsContent value="theme">
             <ThemeTab kind={kind} />
           </TabsContent>

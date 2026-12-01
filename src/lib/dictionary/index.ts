@@ -29,22 +29,95 @@ export function shardOf(word: string) {
   return w.length === 1 ? `${w}_` : w.slice(0, 2)
 }
 
+/** Thrown when a lookup needs a part of the dictionary that isn't on this device and we're offline. */
+export class DictionaryOfflineError extends Error {}
+
 function loadShard(key: string): Promise<Shard> {
   let p = shards.get(key)
   if (!p) {
-    p = fetch(`${base}${key}.json`)
-      .then((r) => (r.ok ? r.json() : {}))
-      .catch(() => ({}))
+    p = fetch(`${base}${key}.json`).then(
+      (r) => (r.ok ? r.json() : {}), // 404 → no words with this prefix
+      () => {
+        shards.delete(key) // network failure: retry next time
+        throw new DictionaryOfflineError('Dictionary not available offline yet')
+      },
+    )
     shards.set(key, p)
   }
   return p
 }
 
+// ---------- offline download ----------
+
+const OFFLINE_KEY = 'readez-dictionary-offline'
+const CACHE = 'readez-dict-v1'
+
+export const isDictionaryDownloaded = () => localStorage.getItem(OFFLINE_KEY) === '1'
+
+/** True when the flag is set and the cache still exists (users can clear site data). */
+export async function verifyDictionaryDownload(): Promise<boolean> {
+  if (!isDictionaryDownloaded() || !('caches' in window)) return false
+  const ok = !!(await caches.match(`${base}exc.json`, { cacheName: CACHE }))
+  if (!ok) localStorage.removeItem(OFFLINE_KEY)
+  return ok
+}
+
+let downloading: Promise<boolean> | null = null
+const progressListeners = new Set<(done: number, total: number) => void>()
+
+export function onDictionaryProgress(cb: (done: number, total: number) => void) {
+  progressListeners.add(cb)
+  return () => void progressListeners.delete(cb)
+}
+
+/**
+ * Saves every dictionary file into the app's offline cache (served by the service worker),
+ * so lookups work without internet. ~26 MB on disk, ~6 MB to download compressed.
+ */
+export function downloadDictionary(): Promise<boolean> {
+  if (isDictionaryDownloaded()) return Promise.resolve(true)
+  if (!('caches' in window)) return Promise.resolve(false)
+  downloading ??= (async () => {
+    try {
+      const index = (await (await fetch(`${base}index.json`)).json()) as { shards: string[] }
+      const urls = [`${base}exc.json`, `${base}index.json`, ...index.shards.map((k) => `${base}${k}.json`)]
+      const cache = await caches.open(CACHE)
+      let done = 0
+      const queue = [...urls]
+      // a few parallel workers; skip files that are already cached
+      await Promise.all(
+        Array.from({ length: 6 }, async () => {
+          for (let url = queue.shift(); url; url = queue.shift()) {
+            if (!(await cache.match(url))) {
+              const res = await fetch(url)
+              if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
+              await cache.put(url, res)
+            }
+            done++
+            progressListeners.forEach((l) => l(done, urls.length))
+          }
+        }),
+      )
+      localStorage.setItem(OFFLINE_KEY, '1')
+      return true
+    } catch (e) {
+      console.warn('Offline dictionary download incomplete', e)
+      return false
+    } finally {
+      downloading = null
+    }
+  })()
+  return downloading
+}
+
 function loadExceptions(): Promise<Exceptions> {
   exceptions ??= fetch(`${base}exc.json`)
     .then((r) => r.json())
-    .catch(() => ({ n: {}, v: {}, a: {}, r: {} }))
-  return exceptions
+    .catch(() => {
+      exceptions = null // try again later (e.g. back online)
+      return { n: {}, v: {}, a: {}, r: {} }
+    })
+  return exceptions!
 }
 
 const SUFFIXES: Record<Pos, [string, string][]> = {
@@ -108,8 +181,19 @@ export async function lookup(raw: string): Promise<DictEntry[]> {
   if (!word || word.length > 60) return []
   const candidates = await lemmaCandidates(word)
   const out: DictEntry[] = []
+  let offline = false
   for (const c of candidates) {
-    const senses = (await loadShard(shardOf(c)))[c]
+    let shard: Shard
+    try {
+      shard = await loadShard(shardOf(c))
+    } catch (e) {
+      if (e instanceof DictionaryOfflineError) {
+        offline = true
+        continue
+      }
+      throw e
+    }
+    const senses = shard[c]
     if (!senses?.length) continue
     if (c === word) out.push(toEntry(c, senses))
     else {
@@ -117,5 +201,6 @@ export async function lookup(raw: string): Promise<DictEntry[]> {
       break
     }
   }
+  if (!out.length && offline) throw new DictionaryOfflineError('Dictionary not available offline yet')
   return out
 }

@@ -102,6 +102,8 @@ for (const [pos, name] of Object.entries(POS_FILES)) {
   }
 }
 fs.writeFileSync(path.join(out, 'exc.json'), JSON.stringify(exc))
+// shard list, used to download the whole dictionary for offline use
+fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify({ version: 1, shards: [...shards.keys()].sort() }))
 fs.copyFileSync(new URL('../vendor/WORDNET_LICENSE', import.meta.url), path.join(out, 'LICENSE'))
 
 console.log(`lemmas: ${dict.size}, shards: ${shards.size}, size: ${(total / 1e6).toFixed(1)} MB`)

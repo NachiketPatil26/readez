@@ -39,6 +39,43 @@ interface Item {
 const FILL_AHEAD = 4
 const KEEP = 10
 
+/** Selects the word at a screen point (used for long-press → dictionary on touch screens). */
+function selectWordAt(x: number, y: number): boolean {
+  type CaretDoc = Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null
+    caretRangeFromPoint?: (x: number, y: number) => Range | null
+  }
+  const doc = document as CaretDoc
+  let node: Node | null = null
+  let offset = 0
+  if (doc.caretPositionFromPoint) {
+    const p = doc.caretPositionFromPoint(x, y)
+    node = p?.offsetNode ?? null
+    offset = p?.offset ?? 0
+  } else if (doc.caretRangeFromPoint) {
+    const r = doc.caretRangeFromPoint(x, y)
+    node = r?.startContainer ?? null
+    offset = r?.startOffset ?? 0
+  }
+  if (!node || node.nodeType !== Node.TEXT_NODE || !(node.parentElement?.closest('.reader-page'))) return false
+  const text = (node as Text).data
+  const isWord = (ch: string | undefined) => !!ch && /[\p{L}\p{N}'’-]/u.test(ch)
+  let s = Math.min(offset, text.length)
+  let e = s
+  while (s > 0 && isWord(text[s - 1])) s--
+  while (e < text.length && isWord(text[e])) e++
+  while (s < e && /['’-]/.test(text[s])) s++
+  while (e > s && /['’-]/.test(text[e - 1])) e--
+  if (e <= s) return false
+  const range = document.createRange()
+  range.setStart(node, s)
+  range.setEnd(node, e)
+  const sel = window.getSelection()
+  sel?.removeAllRanges()
+  sel?.addRange(range)
+  return true
+}
+
 export const FlipBook = forwardRef<FlipBookHandle, Props>(function FlipBook(props, handleRef) {
   const { engine, box, spread, mode } = props
   const speed = props.speed ?? 650
@@ -408,8 +445,13 @@ export const FlipBook = forwardRef<FlipBookHandle, Props>(function FlipBook(prop
       if (touch) {
         window.clearTimeout(longPress)
         longPress = window.setTimeout(() => {
-          if (g && g.phase === 'pending') g.phase = 'select'
-        }, 420)
+          if (g && g.phase === 'pending') {
+            g.phase = 'select'
+            // phones: select the word under the finger ourselves, so the dictionary opens the same
+            // way on every browser instead of depending on each one's native long-press behaviour
+            selectWordAt(g.x0, g.y0)
+          }
+        }, 450)
       }
     }
 
@@ -516,6 +558,7 @@ export const FlipBook = forwardRef<FlipBookHandle, Props>(function FlipBook(prop
       const a = (e.target as Element).closest?.('a[href]')
       if (!a) return
       e.preventDefault()
+      if (e.detail > 1) return // a double-click shouldn't open the link twice
       const href = a.getAttribute('href')!
       const section = Number((a.closest('.reader-page') as HTMLElement | null)?.dataset.section ?? 0)
       cb.current.onLinkClick?.(href, section, a.getBoundingClientRect())

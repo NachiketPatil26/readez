@@ -421,3 +421,7 @@ mark.bk-search { background: rgb(255 150 0 / 0.5) !important; color: inherit !im
 /* while a page is moving: skip PDF text layers and live backdrop blur (both repaint every frame) */
 .is-flipping .textLayer { visibility: hidden; }
 .is-flipping .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--glass-tint-strong); }
+
+/* phone bottom sheets scroll as a whole */
+.reader-sheet [data-panel-root] { max-height: none; }
+.reader-sheet [data-panel-scroll] { overflow: visible; }

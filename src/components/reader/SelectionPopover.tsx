@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { HighlightColor } from '@/lib/db'
-import { type DictEntry, lookup, normalizeWord } from '@/lib/dictionary'
+import { DictionaryOfflineError, type DictEntry, downloadDictionary, lookup, normalizeWord } from '@/lib/dictionary'
 import { LANGUAGES, translate, type WikiSummary, wikiSummary } from '@/lib/lookup'
 import { openExternal } from '@/lib/platform'
 import { cn } from '@/lib/utils'
@@ -57,12 +57,20 @@ export function isSingleWord(text: string) {
 
 function DefineView({ word, context, book }: { word: string; context?: string; book?: Props['book'] }) {
   const [entries, setEntries] = useState<DictEntry[] | null>(null)
+  const [offline, setOffline] = useState(false)
   const [saved, setSaved] = useState(false)
   useEffect(() => {
     let alive = true
     setEntries(null)
+    setOffline(false)
     setSaved(false)
-    void lookup(word).then((r) => alive && setEntries(r))
+    lookup(word)
+      .then((r) => alive && setEntries(r))
+      .catch((e) => {
+        if (!alive) return
+        if (e instanceof DictionaryOfflineError) setOffline(true)
+        setEntries([])
+      })
     return () => {
       alive = false
     }
@@ -80,6 +88,20 @@ function DefineView({ word, context, book }: { word: string; context?: string; b
         <Skeleton className="h-5 w-24" />
         <Skeleton className="h-3 w-full" />
         <Skeleton className="h-3 w-4/5" />
+      </div>
+    )
+  if (offline)
+    return (
+      <div className="flex flex-col gap-2 p-4 text-sm text-muted-foreground">
+        <span>
+          You're offline, and the dictionary hasn't been saved to this device yet. It downloads automatically the next time
+          you're online.
+        </span>
+        {navigator.onLine && (
+          <Button size="sm" variant="outline" className="self-start" onClick={() => void downloadDictionary()}>
+            Save dictionary for offline use
+          </Button>
+        )}
       </div>
     )
   if (!entries.length)

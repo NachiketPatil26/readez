@@ -18,13 +18,14 @@ import { ContentsPanel } from '@/components/reader/ContentsPanel'
 import { DisplaySettings } from '@/components/reader/DisplaySettings'
 import { FocusMenu } from '@/components/reader/FocusMenu'
 import { QuoteCardDialog } from '@/components/reader/QuoteCardDialog'
+import { ReaderPanel } from '@/components/reader/ReaderPanel'
 import { FlipBook, type FlipBookHandle } from '@/components/reader/FlipBook'
 import { type SearchHit, SearchPanel } from '@/components/reader/SearchPanel'
 import { type SelectionInfo, SelectionPopover } from '@/components/reader/SelectionPopover'
 import { useResolvedTheme, useThemeColors } from '@/components/theme-provider'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Slider } from '@/components/ui/slider'
 import { Textarea } from '@/components/ui/textarea'
@@ -37,6 +38,7 @@ import type { TocItem } from '@/lib/formats/types'
 import { useCustomFonts } from '@/lib/fonts'
 import { loadBookFile } from '@/lib/library'
 import { formatDuration, recordPage, recordTime, secondsPerPage } from '@/lib/stats'
+import { downloadDictionary, verifyDictionaryDownload } from '@/lib/dictionary'
 import { sentenceAround } from '@/lib/vocab'
 import type { PageBox, PageRef, ThemeColors } from '@/lib/reader/engine'
 import { PdfEngine } from '@/lib/reader/pdf-engine'
@@ -457,6 +459,21 @@ export function ReaderPage() {
     }
   }
 
+  // ---------- offline dictionary: save it to the device in the background ----------
+  useEffect(() => {
+    if (!ready || !navigator.onLine) return
+    let cancelled = false
+    const start = () => {
+      if (!cancelled) void verifyDictionaryDownload().then((ok) => !ok && !cancelled && downloadDictionary())
+    }
+    const idle = (window as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback
+    const t = idle ? idle(start, { timeout: 8000 }) : window.setTimeout(start, 4000)
+    return () => {
+      cancelled = true
+      if (!idle) window.clearTimeout(t)
+    }
+  }, [ready])
+
   // ---------- reading stats ----------
   const lastActive = useRef(Date.now())
   const [spp, setSpp] = useState(75) // personal seconds per page
@@ -764,34 +781,16 @@ export function ReaderPage() {
           >
             <ListIcon />
           </IconButton>
-          <Popover>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Focus modes" className={cn((autoTurn || settings.lineFocus || settings.bionic) && 'text-primary')}>
-                    <ScanEyeIcon />
-                  </Button>
-                </PopoverTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Focus</TooltipContent>
-            </Tooltip>
-            <PopoverContent align="end" collisionPadding={8} className="w-[min(340px,calc(100vw-16px))] p-4">
-              <FocusMenu kind={engine instanceof PdfEngine ? 'pdf' : engine?.fixedLayout ? 'fixed' : 'reflow'} autoTurn={autoTurn} onAutoTurn={setAutoTurn} />
-            </PopoverContent>
-          </Popover>
-          <Popover>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Display settings">
-                    <TypeIcon />
-                  </Button>
-                </PopoverTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Display</TooltipContent>
-            </Tooltip>
-            <PopoverContent align="end" collisionPadding={8} className="w-[min(380px,calc(100vw-16px))] p-4">
-              <DisplaySettings
+          <ReaderPanel
+            label="Focus"
+            width={340}
+            active={autoTurn || settings.lineFocus || settings.bionic}
+            icon={<ScanEyeIcon />}
+          >
+            <FocusMenu kind={engine instanceof PdfEngine ? 'pdf' : engine?.fixedLayout ? 'fixed' : 'reflow'} autoTurn={autoTurn} onAutoTurn={setAutoTurn} />
+          </ReaderPanel>
+          <ReaderPanel label="Display settings" icon={<TypeIcon />}>
+            <DisplaySettings
                 kind={engine instanceof PdfEngine ? 'pdf' : engine?.fixedLayout ? 'fixed' : 'reflow'}
                 pdfView={pdfView}
                 bookTitle={book?.title}
@@ -812,8 +811,7 @@ export function ReaderPage() {
                   setReloadKey((k) => k + 1)
                 }}
               />
-            </PopoverContent>
-          </Popover>
+          </ReaderPanel>
           <IconButton label={bookmarked ? 'Remove bookmark' : 'Bookmark this page'} onClick={toggleBookmark}>
             <BookmarkIcon className={cn(bookmarked && 'fill-primary text-primary')} />
           </IconButton>
